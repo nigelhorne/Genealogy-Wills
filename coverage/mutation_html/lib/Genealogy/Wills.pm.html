@@ -1,0 +1,1511 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>File: lib/Genealogy/Wills.pm</title>
+<style>
+
+/* --------------------------------------------------
+   CSS Variables (Light Mode Default)
+-------------------------------------------------- */
+
+:root {
+    --bg: #ffffff;
+    --text: #000000;
+    --table-header: #333;
+    --table-header-text: #ffffff;
+
+    --survived-1: #f8d7da;
+    --survived-2: #f5b7b1;
+    --survived-3: #ec7063;
+
+    --killed: #d4edda;
+    --border: #cccccc;
+}
+
+/* --------------------------------------------------
+   Dark Mode Overrides
+-------------------------------------------------- */
+
+html[data-theme='dark'] {
+    --bg: #1e1e1e;
+    --text: #dddddd;
+    --table-header: #222;
+    --table-header-text: #ffffff;
+
+    --survived-1: #5c2b2e;
+    --survived-2: #7b2c2f;
+    --survived-3: #a93226;
+
+    --killed: #1e4620;
+    --border: #555;
+}
+
+/* --------------------------------------------------
+   Global Styles
+-------------------------------------------------- */
+
+body {
+	font-family: sans-serif;
+	background: var(--bg);
+	color: var(--text);
+}
+
+table {
+    border-collapse: collapse;
+    width: 100%;
+}
+
+th {
+    background: var(--table-header);
+    color: var(--table-header-text);
+}
+
+.survived-1 { background-color: var(--survived-1); }
+.survived-2 { background-color: var(--survived-2); }
+.survived-3 { background-color: var(--survived-3); }
+
+.killed { background-color: var(--killed); }
+
+.legend {
+    border: 1px solid #ccc;
+    background: #fafafa;
+    padding: 10px;
+    margin: 15px 0;
+    font-size: 0.9em;
+}
+
+.legend pre {
+    background: #f4f4f4;
+    padding: 5px;
+}
+
+.legend-box {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    margin: 0 6px 0 20px;
+    vertical-align: middle;
+    border: 1px solid var(--border);
+}
+
+/* White box for non-mutated lines */
+.legend-box.none {
+	background-color: var(--bg);
+}
+
+/* --------------------------------------------------
+   Suggested Test Box Styling
+   Theme-aware and readable in light & dark modes
+-------------------------------------------------- */
+
+.suggested-test {
+    margin-top: 6px;
+    margin-bottom: 12px;
+
+    /* Use theme variables instead of hardcoded colors */
+    background: var(--bg);
+    color: var(--text);
+
+    padding: 8px;
+    border-radius: 4px;
+
+    /* Subtle border for visual separation */
+    border: 1px solid var(--border);
+}
+
+/* Label styling */
+.suggest-label {
+    font-weight: bold;
+    margin-bottom: 4px;
+}
+
+/* Ensure the test code block inherits readable colors */
+.suggested-test pre {
+    background: transparent;   /* Prevent nested dark blocks */
+    color: inherit;            /* Match theme text color */
+    margin: 0;
+    font-family: monospace;
+}
+
+pre { line-height: 1.4; }
+
+pre > details {
+    margin: 0.2em 0;
+}
+
+pre > details:first-child {
+    margin-top: 0;
+}
+
+pre > details:last-child {
+    margin-bottom: 0;
+}
+
+pre details,
+pre summary,
+pre ul,
+pre li {
+    white-space: normal;
+    margin: 0;
+    padding: 0;
+    line-height: 1.2;
+}
+
+.nav { margin-bottom: 1em; }
+
+.toggle {
+    float: right;
+    cursor: pointer;
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+}
+
+/* Tooltip container */
+.tooltip {
+	position: relative;
+	cursor: help;
+}
+
+/* Tooltip bubble */
+.tooltip:hover::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    left: 0;
+    top: 100%;
+    background: var(--table-header);
+    color: var(--table-header-text);
+    padding: 6px 10px;
+    white-space: normal;
+    max-width: 300px;
+    min-width: 30ch;
+    font-size: 12px;
+    border-radius: 6px;
+    z-index: 1000;
+    margin-left: 10ch;   /* move tooltip ~10 characters to the right */
+}
+
+.mutant-details {
+	margin-left: 2em;
+	font-size: 0.9em;
+}
+
+/* Indent the list of mutations that displays when expanding by 8 characters */
+pre details.mutant-details ul {
+	padding-left: 8ch;
+	margin: 0.2em 0;
+}
+
+.mutant-details summary {
+	cursor: pointer;
+	font-weight: bold;
+}
+
+.lcsaj-dot {
+    color: #5555ff;
+    font-size: 10px;
+    margin-right: 3px;
+}
+
+.lcsaj-dot-uncovered {
+    color: #cc4444;
+    font-size: 10px;
+    margin-right: 3px;
+}
+
+.lcsaj-tip {
+	position: relative;
+	display: inline-block;
+}
+
+.lcsaj-tip .lcsaj-tip-text {
+	visibility: hidden;
+	background-color: #333;
+	color: #fff;
+	padding: 4px 8px;
+	border-radius: 4px;
+	font-size: 11px;
+	white-space: nowrap;
+	position: fixed;
+	z-index: 9999;
+	pointer-events: none;
+}
+
+.lcsaj-tip:hover .lcsaj-tip-text {
+	visibility: visible;
+}
+
+.cpd-dot {
+    color: #cc8800;
+    font-size: 10px;
+    margin-right: 3px;
+    cursor: help;
+    text-decoration: none;
+}
+a.cpd-dot { cursor: pointer; }
+a.cpd-dot:hover { color: #ff8800; }
+
+.cpd-tip {
+    position: relative;
+    display: inline-block;
+}
+
+.cpd-tip .cpd-tip-text {
+    visibility: hidden;
+    background-color: #333;
+    color: #fff;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    white-space: nowrap;
+    position: fixed;
+    z-index: 9999;
+    pointer-events: none;
+}
+
+.cpd-tip:hover .cpd-tip-text {
+    visibility: visible;
+}
+
+/* CPD drill-down page styles */
+.dup-line { background-color: #fff3cd; display: block; }
+.dup-line:hover { background-color: #ffe082; }
+.intra-dot { color: #9944cc; margin-right: 4px; cursor: help; text-decoration: none; }
+a.intra-dot { cursor: pointer; }
+a.intra-dot:hover { color: #7700bb; }
+.cpd-legend {
+    background: #fff3cd;
+    border: 1px solid #ffc107;
+    border-radius: 4px;
+    display: inline-block;
+    padding: 6px 10px;
+    margin-bottom: 1em;
+    font-size: 0.9em;
+}
+
+</style>
+</head>
+<body>
+<button class="toggle" onclick="toggleTheme()">🌙 Toggle Theme</button>
+<h1>lib/Genealogy/Wills.pm</h1>
+<div class="nav"><a href="../../../index.html">Index</a>
+</div><div class='summary'>
+<strong>Structural Coverage (Approximate)</strong><p>
+TER1 (Statement): 100.00%<br>
+TER2 (Branch): 100.00%<br>
+TER3 (LCSAJ): 100.0% (8/8)<br>
+Approximate LCSAJ segments: 27<br>
+</div>
+
+    <div class="legend">
+        <h3>LCSAJ Legend</h3>
+
+        <p>
+        <span class="lcsaj-dot">●</span>
+        <b>Covered</b> — this LCSAJ path was executed during testing.
+        </p>
+
+        <p>
+        <span class="lcsaj-dot-uncovered">●</span>
+        <b>Not covered</b> — this LCSAJ path was never executed. These are the paths to focus on.
+        </p>
+
+        <p>
+        Multiple dots on a line indicate that multiple control-flow paths begin at that line.
+        Hovering over any dot shows:
+        </p>
+
+        <pre>
+        start → end → jump
+        </pre>
+
+        <ul>
+        <li><b>start</b> – first line of the linear sequence</li>
+        <li><b>end</b> – last line before control flow changes</li>
+        <li><b>jump</b> – line execution jumps to next</li>
+        </ul>
+
+        <p>
+        Uncovered paths show <b>[NOT COVERED]</b> in the tooltip.
+	</p>
+    </div>
+
+		<div class="legend">
+			<h3>Mutant Testing Legend</h3>
+			<span class="legend-box survived-1"></span> Survived (tests missed this)
+			<span class="legend-box killed"></span> Killed (tests detected this)
+			<span class="legend-box none"></span> No mutation
+		</div>
+	<pre>
+<span class="">    1: package Genealogy::Wills;
+</span><span class="">    2: 
+</span><span class="">    3: use strict;
+</span><span class="">    4: use warnings;
+</span><span class="">    5: use autodie qw(:all);
+</span><span class="">    6: 
+</span><span class="">    7: # Carp is intentionally NOT imported into this namespace. All calls must be
+</span><span class="">    8: # fully-qualified (Carp::croak, Carp::carp) so that Test::Carp can intercept
+</span><span class="">    9: # them at runtime. Bare imported aliases are compile-time copies and bypass
+</span><span class="">   10: # the runtime override that Test::Carp installs.
+</span><span class="">   11: use Carp ();
+</span><span class="">   12: use Data::Reuse;
+</span><span class="">   13: use Readonly;
+</span><span class="">   14: use File::Spec;
+</span><span class="">   15: use Genealogy::Wills::wills;
+</span><span class="">   16: use Object::Configure 0.23;
+</span><span class="">   17: use Params::Get 0.16;
+</span><span class="">   18: use Params::Validate::Strict 0.37;
+</span><span class="">   19: use Return::Set 0.05;
+</span><span class="">   20: use Scalar::Util qw(blessed);
+</span><span class="">   21: use Sub::Protected 0.02;
+</span><span class="">   22: 
+</span><span class="">   23: =head1 NAME
+</span><span class="">   24: 
+</span><span class="">   25: Genealogy::Wills - Search a local database of historical wills
+</span><span class="">   26: 
+</span><span class="">   27: =head1 VERSION
+</span><span class="">   28: 
+</span><span class="">   29: Version 0.11
+</span><span class="">   30: 
+</span><span class="">   31: =cut
+</span><span class="">   32: 
+</span><span class="">   33: our $VERSION = &#39;0.11&#39;;
+</span><span class="">   34: 
+</span><span class="">   35: # Named constants remove all magic literals from the code body.
+</span><span class="">   36: # Readonly enforces immutability at runtime; any attempted mutation dies.
+</span><span class="">   37: Readonly my $DEFAULT_CACHE_DURATION =&gt; &#39;1 day&#39;;
+</span><span class="">   38: Readonly my $MIN_LAST_NAME_LENGTH   =&gt; 1;
+</span><span class="">   39: Readonly my $MAX_LAST_NAME_LENGTH   =&gt; 100;
+</span><span class="">   40: # Computed once at module load so the year boundary stays current without
+</span><span class="">   41: # redeployment. See LIMITATIONS for the year-boundary edge case.
+</span><span class="">   42: Readonly my $MAX_WILL_YEAR =&gt; (localtime)[5] + 1900;
+</span><span class="">   43: 
+</span><span class="">   44: # __FILE__ is resolved by the compiler; this never changes at runtime.
+</span><span class="">   45: # Replaces Module::Info-&gt;new_from_loaded(__PACKAGE__)-&gt;file() which scans
+</span><span class="">   46: # %INC and allocates a Module::Info object on every new() call that omits
+</span><span class="">   47: # &#39;directory&#39;. Computing it here gives zero per-call overhead.
+</span><span class="">   48: my $MODULE_DATA_DIR = do {
+</span><span class="">   49: 	(my $dir = __FILE__) =~ s/\.pm\z//;
+</span><span class="">   50: 	File::Spec-&gt;catfile($dir, &#39;data&#39;);
+</span><span class="">   51: };
+</span><span class="">   52: 
+</span><span class="">   53: # Shared templates for the three optional free-text fields (first, middle, town).
+</span><span class="">   54: # Extracted to eliminate three copies of { type =&gt; &#39;string&#39;, optional =&gt; 1,
+</span><span class="">   55: # min =&gt; 1, max =&gt; 100 } and two copies of the name character-class regex.
+</span><span class="">   56: my %_FIELD_BASE  = (type =&gt; &#39;string&#39;, optional =&gt; 1, min =&gt; 1, max =&gt; 100);
+</span><span class="">   57: my $_OPT_NAME_RE = qr/^[\w &#39;.-]+\z/;   # word chars, space, apostrophe (O&#39;Brien), period, hyphen
+</span><span class="">   58: my $_OPT_TOWN_RE = qr/^[\w &#39;,.-]+\z/;  # same + comma for &quot;Town, County, Country&quot; format
+</span><span class="">   59: 
+</span><span class="">   60: # The PVS schema is static. Allocating it once here avoids creating
+</span><span class="">   61: # 6 anonymous hashrefs (the outer schema + 5 field specs) on every search()
+</span><span class="">   62: # call. At 1000 searches/sec that eliminates 6000 transient allocations/sec.
+</span><span class="">   63: my $SEARCH_SCHEMA = {
+</span><span class="">   64: 	&#39;last&#39; =&gt; {
+</span><span class="">   65: 		type    =&gt; &#39;string&#39;,
+</span><span class="">   66: 		min     =&gt; $MIN_LAST_NAME_LENGTH,
+</span><span class="">   67: 		max     =&gt; $MAX_LAST_NAME_LENGTH,
+</span><span class="">   68: 		# \z = strict end-of-string (not before \n); [-] at end = unambiguous literal
+</span><span class="">   69: 		# hyphen without escaping; /a = restrict \w to ASCII [0-9A-Za-z_], blocking
+</span><span class="">   70: 		# Unicode homograph queries (Cyrillic &quot;Smith&quot; silently returning zero results).
+</span><span class="">   71: 		matches =&gt; qr/^[\w-]+\z/a
+</span><span class="">   72: 	},
+</span><span class="">   73: 	# Defence-in-depth: matches constraints reject injection metacharacters before
+</span><span class="">   74: 	# reaching the DB layer. Primary defence is parameterised queries (Database::Abstraction).
+</span><span class="">   75: 	# Allows: word chars (Unicode \w), space, apostrophe (O&#39;Brien), period (St. John), hyphen.
+</span><span class="">   76: 	# Blocks: ; = | &amp; &lt; &gt; \r \n \0 ` and other shell/SQL injection metacharacters.
+</span><span class="">   77: 	&#39;first&#39;  =&gt; { %_FIELD_BASE, matches =&gt; $_OPT_NAME_RE },
+</span><span class="">   78: 	&#39;middle&#39; =&gt; { %_FIELD_BASE, matches =&gt; $_OPT_NAME_RE },
+</span><span class="">   79: 	&#39;town&#39;   =&gt; { %_FIELD_BASE, matches =&gt; $_OPT_TOWN_RE },  # adds comma for &quot;Town, County&quot;
+</span><span class="">   80: 	&#39;year&#39;   =&gt; {
+</span><span class="">   81: 		type     =&gt; &#39;integer&#39;,
+</span><span class="">   82: 		optional =&gt; 1,
+</span><span class="">   83: 		min      =&gt; 1,
+</span><span class="">   84: 		max      =&gt; $MAX_WILL_YEAR
+</span><span class="">   85: 	},
+</span><span class="">   86: };
+</span><span class="">   87: 
+</span><span class="">   88: =head1 DESCRIPTION
+</span><span class="">   89: 
+</span><span class="">   90: A &quot;will&quot; (short for &quot;last will and testament&quot;) is a legal document in which a
+</span><span class="">   91: person states who should receive their money and property after they die. Courts
+</span><span class="">   92: record when a will is officially accepted (called &quot;probate&quot;). This module gives
+</span><span class="">   93: you a simple way to search those records.
+</span><span class="">   94: 
+</span><span class="">   95: The data comes from the B&lt;Kent Wills Transcript&gt;, a free online collection of
+</span><span class="">   96: wills proved in Kent, covering roughly the 1500s through the 1900s.
+</span><span class="">   97: That data is stored in a local SQLite file (C&lt;wills.sql&gt;), so B&lt;no internet
+</span><span class="">   98: connection is needed&gt; when you run a search. The database is built once by
+</span><span class="">   99: running C&lt;perl bin/create_db.PL&gt;.
+</span><span class="">  100: 
+</span><span class="">  101: Each record in the database describes one will and contains:
+</span><span class="">  102: 
+</span><span class="">  103: =over 4
+</span><span class="">  104: 
+</span><span class="">  105: =item * The person&#39;s first name, optional middle name, and last name (surname).
+</span><span class="">  106: 
+</span><span class="">  107: =item * The town where the person lived or died.
+</span><span class="">  108: 
+</span><span class="">  109: =item * The year the will was proved (officially accepted by the court).
+</span><span class="">  110: 
+</span><span class="">  111: =item * A URL linking to the original entry on the Kent Wills Transcript website.
+</span><span class="">  112: 
+</span><span class="">  113: =back
+</span><span class="">  114: 
+</span><span class="">  115: Using the module is a two-step process: create one C&lt;Genealogy::Wills&gt; object
+</span><span class="">  116: with C&lt;new()&gt;, then call C&lt;search()&gt; as many times as you like.
+</span><span class="">  117: 
+</span><span class="">  118: =head1 SYNOPSIS
+</span><span class="">  119: 
+</span><span class="">  120:     use Genealogy::Wills;
+</span><span class="">  121: 
+</span><span class="">  122:     # -------------------------------------------------------------------
+</span><span class="">  123:     # Example 1: Find all records for a given last name.
+</span><span class="">  124:     # -------------------------------------------------------------------
+</span><span class="">  125:     my $wills = Genealogy::Wills-&gt;new();
+</span><span class="">  126:     die &quot;Could not load wills database&quot; unless defined $wills;
+</span><span class="">  127: 
+</span><span class="">  128:     my @smiths = $wills-&gt;search(last =&gt; &#39;Smith&#39;);
+</span><span class="">  129:     for my $r (@smiths) {
+</span><span class="">  130:         printf &quot;%s %s, %s (%d)\n  %s\n\n&quot;,
+</span><span class="">  131:             $r-&gt;{first}, $r-&gt;{last},
+</span><span class="">  132:             $r-&gt;{town},  $r-&gt;{year},
+</span><span class="">  133:             $r-&gt;{url};
+</span><span class="">  134:     }
+</span><span class="">  135: 
+</span><span class="">  136:     # -------------------------------------------------------------------
+</span><span class="">  137:     # Example 2: Short form -- pass just the last name as a plain string.
+</span><span class="">  138:     # -------------------------------------------------------------------
+</span><span class="">  139:     my @joneses = $wills-&gt;search(&#39;Jones&#39;);
+</span><span class="">  140: 
+</span><span class="">  141:     # -------------------------------------------------------------------
+</span><span class="">  142:     # Example 3: Narrow by first name, town, and year.
+</span><span class="">  143:     # -------------------------------------------------------------------
+</span><span class="">  144:     my @johns = $wills-&gt;search(
+</span><span class="">  145:         first =&gt; &#39;John&#39;,
+</span><span class="">  146:         last  =&gt; &#39;Smith&#39;,
+</span><span class="">  147:         town  =&gt; &#39;Canterbury, Kent, England&#39;,
+</span><span class="">  148:         year  =&gt; 1750,
+</span><span class="">  149:     );
+</span><span class="">  150: 
+</span><span class="">  151:     # -------------------------------------------------------------------
+</span><span class="">  152:     # Example 4: Scalar context -- get only the first matching record.
+</span><span class="">  153:     # Use this when you want one result, not a list.
+</span><span class="">  154:     # -------------------------------------------------------------------
+</span><span class="">  155:     my $will = $wills-&gt;search(last =&gt; &#39;Carlton&#39;);
+</span><span class="">  156:     if (defined $will) {
+</span><span class="">  157:         print &quot;First match: $will-&gt;{first} $will-&gt;{last} ($will-&gt;{year})\n&quot;;
+</span><span class="">  158:         print &quot;See: $will-&gt;{url}\n&quot;;
+</span><span class="">  159:     } else {
+</span><span class="">  160:         print &quot;No record found.\n&quot;;
+</span><span class="">  161:     }
+</span><span class="">  162: 
+</span><span class="">  163:     # -------------------------------------------------------------------
+</span><span class="">  164:     # Example 5: Check whether anything was found.
+</span><span class="">  165:     # -------------------------------------------------------------------
+</span><span class="">  166:     my @results = $wills-&gt;search(last =&gt; &#39;Xyz&#39;);
+</span><span class="">  167:     if (@results) {
+</span><span class="">  168:         print scalar(@results), &quot; records found.\n&quot;;
+</span><span class="">  169:     } else {
+</span><span class="">  170:         print &quot;No records found.\n&quot;;
+</span><span class="">  171:     }
+</span><span class="">  172: 
+</span><span class="">  173:     # -------------------------------------------------------------------
+</span><span class="">  174:     # Example 6: Point at a different database directory.
+</span><span class="">  175:     # -------------------------------------------------------------------
+</span><span class="">  176:     my $wills2 = Genealogy::Wills-&gt;new(directory =&gt; &#39;/var/data/wills&#39;);
+</span><span class="">  177: 
+</span><span class="">  178:     # -------------------------------------------------------------------
+</span><span class="">  179:     # Example 7: Load settings from a config file.
+</span><span class="">  180:     # The YAML key must use double underscores: Genealogy__Wills
+</span><span class="">  181:     # -------------------------------------------------------------------
+</span><span class="">  182:     # Contents of /etc/wills.yml:
+</span><span class="">  183:     #   Genealogy__Wills:
+</span><span class="">  184:     #     directory: /var/data/wills
+</span><span class="">  185:     my $wills3 = Genealogy::Wills-&gt;new(config_file =&gt; &#39;/etc/wills.yml&#39;);
+</span><span class="">  186: 
+</span><span class="">  187:     # -------------------------------------------------------------------
+</span><span class="">  188:     # Example 8: Clone an existing object, changing one setting.
+</span><span class="">  189:     # -------------------------------------------------------------------
+</span><span class="">  190:     my $wills4 = $wills-&gt;new(cache_duration =&gt; &#39;12 hours&#39;);
+</span><span class="">  191: 
+</span><span class="">  192: =head1 SUBROUTINES/METHODS
+</span><span class="">  193: 
+</span><span class="">  194: =head2 new
+</span><span class="">  195: 
+</span><span class="">  196: Creates and returns a C&lt;Genealogy::Wills&gt; object.
+</span><span class="">  197: 
+</span><span class="">  198: No arguments are required. All arguments are optional and may be passed in any
+</span><span class="">  199: of these forms:
+</span><span class="">  200: 
+</span><span class="">  201:     Genealogy::Wills-&gt;new()                        # no arguments
+</span><span class="">  202:     Genealogy::Wills-&gt;new(key =&gt; value, ...)       # flat key-value list
+</span><span class="">  203:     Genealogy::Wills-&gt;new({ key =&gt; value, ... })   # hash reference
+</span><span class="">  204:     Genealogy::Wills-&gt;new(&#39;/path/to/data&#39;)         # single string = directory
+</span><span class="">  205: 
+</span><span class="">  206: B&lt;Returns&gt; the new object on success, or C&lt;undef&gt; on failure (for example,
+</span><span class="">  207: if the database directory does not exist). A warning is printed to explain
+</span><span class="">  208: what went wrong.
+</span><span class="">  209: 
+</span><span class="">  210: B&lt;Always check the return value&gt; before calling C&lt;search()&gt;. If C&lt;new()&gt;
+</span><span class="">  211: returns C&lt;undef&gt; and you ignore it, a call to C&lt;search()&gt; will crash your
+</span><span class="">  212: program later with a confusing error.
+</span><span class="">  213: 
+</span><span class="">  214:     my $wills = Genealogy::Wills-&gt;new();
+</span><span class="">  215:     die &quot;Could not load database&quot; unless defined $wills;
+</span><span class="">  216: 
+</span><span class="">  217: =head3 ARGUMENTS
+</span><span class="">  218: 
+</span><span class="">  219: =over 4
+</span><span class="">  220: 
+</span><span class="">  221: =item * C&lt;directory&gt; (optional, string)
+</span><span class="">  222: 
+</span><span class="">  223: The path to the directory that contains the C&lt;wills.sql&gt; file.
+</span><span class="">  224: 
+</span><span class="">  225: If you do not provide this, the module uses its own built-in data directory,
+</span><span class="">  226: which is set up when you run C&lt;perl bin/create_db.PL&gt;.
+</span><span class="">  227: 
+</span><span class="">  228: You can also pass a single bare string as a shortcut:
+</span><span class="">  229: 
+</span><span class="">  230:     Genealogy::Wills-&gt;new(&#39;/path/to/data&#39;)
+</span><span class="">  231:     # is the same as
+</span><span class="">  232:     Genealogy::Wills-&gt;new(directory =&gt; &#39;/path/to/data&#39;)
+</span><span class="">  233: 
+</span><span class="">  234: =item * C&lt;config_file&gt; (optional, string)
+</span><span class="">  235: 
+</span><span class="">  236: Path to a configuration file in C&lt;YAML&gt;, C&lt;XML&gt;, C&lt;INI&gt;, or another format
+</span><span class="">  237: supported by L&lt;Object::Configure&gt;.
+</span><span class="">  238: 
+</span><span class="">  239: The file must have a top-level section named C&lt;Genealogy__Wills&gt; (the class
+</span><span class="">  240: name with C&lt;::&gt; replaced by C&lt;__&gt;). For example:
+</span><span class="">  241: 
+</span><span class="">  242:     # /etc/wills.yml
+</span><span class="">  243:     Genealogy__Wills:
+</span><span class="">  244:       directory: /var/data/wills
+</span><span class="">  245: 
+</span><span class="">  246: Environment variables of the form C&lt;Genealogy__Wills__key&gt; override values
+</span><span class="">  247: read from the file. For example, setting
+</span><span class="">  248: C&lt;Genealogy__Wills__directory=/tmp/wills&gt; in the shell overrides the
+</span><span class="">  249: C&lt;directory&gt; from the file.
+</span><span class="">  250: 
+</span><span class="">  251: B&lt;Croaks&gt; (the program stops with an error message) if you provide a
+</span><span class="">  252: C&lt;config_file&gt; path that does not exist or cannot be read.
+</span><span class="">  253: 
+</span><span class="">  254: =item * C&lt;logger&gt; (optional, object)
+</span><span class="">  255: 
+</span><span class="">  256: An object used to write diagnostic messages. It must have both an C&lt;info()&gt;
+</span><span class="">  257: method and an C&lt;error()&gt; method. Any L&lt;Log::Log4perl&gt; logger, or any object
+</span><span class="">  258: that implements those two methods, works.
+</span><span class="">  259: 
+</span><span class="">  260: B&lt;Croaks&gt; if an object is provided but is missing the required methods.
+</span><span class="">  261: 
+</span><span class="">  262: =item * C&lt;cache_duration&gt; (optional, string)
+</span><span class="">  263: 
+</span><span class="">  264: How long the underlying C&lt;Database::Abstraction&gt; layer caches query results.
+</span><span class="">  265: Default is C&lt;&#39;1 day&#39;&gt;. Accepts strings like C&lt;&#39;12 hours&#39;&gt;, C&lt;&#39;2 days&#39;&gt;.
+</span><span class="">  266: 
+</span><span class="">  267: =back
+</span><span class="">  268: 
+</span><span class="">  269: =head3 RETURNS
+</span><span class="">  270: 
+</span><span class="">  271: On success: a C&lt;Genealogy::Wills&gt; object.
+</span><span class="">  272: 
+</span><span class="">  273: On failure: C&lt;undef&gt;, with a warning printed to STDERR naming the problem.
+</span><span class="">  274: 
+</span><span class="">  275: =head3 EXAMPLE
+</span><span class="">  276: 
+</span><span class="">  277:     # Minimal -- uses the bundled database
+</span><span class="">  278:     my $w = Genealogy::Wills-&gt;new();
+</span><span class="">  279:     die &quot;Failed to load database&quot; unless defined $w;
+</span><span class="">  280: 
+</span><span class="">  281:     # Explicit directory path
+</span><span class="">  282:     my $w = Genealogy::Wills-&gt;new(directory =&gt; &#39;/data/kent-wills&#39;);
+</span><span class="">  283: 
+</span><span class="">  284:     # Hash-reference form (same result)
+</span><span class="">  285:     my $w = Genealogy::Wills-&gt;new({ directory =&gt; &#39;/data/kent-wills&#39; });
+</span><span class="">  286: 
+</span><span class="">  287:     # Single-string shortcut (treated as the directory path)
+</span><span class="">  288:     my $w = Genealogy::Wills-&gt;new(&#39;/data/kent-wills&#39;);
+</span><span class="">  289: 
+</span><span class="">  290:     # From a YAML config file
+</span><span class="">  291:     my $w = Genealogy::Wills-&gt;new(config_file =&gt; &#39;/etc/wills.yml&#39;);
+</span><span class="">  292: 
+</span><span class="">  293:     # Clone an existing object, changing the cache duration
+</span><span class="">  294:     my $w2 = $w-&gt;new(cache_duration =&gt; &#39;12 hours&#39;);
+</span><span class="">  295: 
+</span><span class="">  296: =head3 API SPECIFICATION
+</span><span class="">  297: 
+</span><span class="">  298: =head4 input
+</span><span class="">  299: 
+</span><span class="">  300: C&lt;new()&gt; uses C&lt;Params::Get&gt; to normalize its arguments but does not apply
+</span><span class="">  301: C&lt;Params::Validate::Strict&gt; validation. The recognized parameters are:
+</span><span class="">  302: 
+</span><span class="">  303:     # Params::Get::get_params(undef, @_) -- normalizes to a hashref.
+</span><span class="">  304:     # Accepted as: flat list, hash reference, or a single string (= directory).
+</span><span class="">  305:     {
+</span><span class="">  306:         directory      =&gt; { type =&gt; &#39;string&#39; },   # readable directory path
+</span><span class="">  307:         config_file    =&gt; { type =&gt; &#39;string&#39; },   # readable path; croaks if missing
+</span><span class="">  308:         logger         =&gt; { type =&gt; &#39;object&#39;,
+</span><span class="">  309: 			    can =&gt; [ &#39;info&#39;, &#39;error&#39; ],
+</span><span class="">  310:                             optional =&gt; 1
+</span><span class="">  311: 			  },
+</span><span class="">  312:         cache_duration =&gt; { type =&gt; &#39;string&#39;,
+</span><span class="">  313: 			    default =&gt; &#39;1 day&#39;,
+</span><span class="">  314:                             optional =&gt; 1
+</span><span class="">  315: 			  },
+</span><span class="">  316:     }
+</span><span class="">  317: 
+</span><span class="">  318: =head4 output
+</span><span class="">  319: 
+</span><span class="">  320:     # Return::Set is not used by new().
+</span><span class="">  321:     {
+</span><span class="">  322:     	type =&gt; &#39;hashref&#39;,
+</span><span class="">  323: 	optional =&gt; 1
+</span><span class="">  324:     }
+</span><span class="">  325: 
+</span><span class="">  326: =head3 MESSAGES
+</span><span class="">  327: 
+</span><span class="">  328: =over 4
+</span><span class="">  329: 
+</span><span class="">  330: =item B&lt;Can&#39;t load configuration from E&lt;lt&gt;pathE&lt;gt&gt;&gt;
+</span><span class="">  331: 
+</span><span class="">  332: Fatal. The C&lt;config_file&gt; path was given but the file is missing or
+</span><span class="">  333: unreadable. Check the path and file permissions.
+</span><span class="">  334: 
+</span><span class="">  335: =item B&lt;Logger must be an object with info() and error() methods&gt;
+</span><span class="">  336: 
+</span><span class="">  337: Fatal. The C&lt;logger&gt; argument is not an object, or is missing C&lt;info()&gt;
+</span><span class="">  338: or C&lt;error()&gt;. Pass a compatible logger such as L&lt;Log::Log4perl&gt;.
+</span><span class="">  339: 
+</span><span class="">  340: =item B&lt;Genealogy::Wills: E&lt;lt&gt;dirE&lt;gt&gt; is not a directory&gt;
+</span><span class="">  341: 
+</span><span class="">  342: Warning (not fatal). The resolved directory does not exist or cannot be read.
+</span><span class="">  343: C&lt;new()&gt; returns C&lt;undef&gt;. Verify the path; if using the bundled database run
+</span><span class="">  344: C&lt;perl bin/create_db.PL&gt;.
+</span><span class="">  345: 
+</span><span class="">  346: =back
+</span><span class="">  347: 
+</span><span class="">  348: =cut
+</span><span class="">  349: 
+</span><span class="">  350: sub new {
+</span><span class=""><span class="lcsaj-tip"><span class="lcsaj-dot">●</span><span class="lcsaj-tip-text">351 → 354 → 364</span></span>  351: 	my $class = shift;
+</span><span class="">  352: 	my $params;
+</span><span class="">  353: 
+</span><span class="killed tooltip" data-tooltip="Mutations here were killed. Tests are effectively covering this logic.">  354: 	if((scalar(@_) == 1) &amp;&amp; !ref($_[0])) {
+</span><p> <b> Mutants (Total: 2, Killed: 2, Survived: 0)</b><p><span class="">  355: 		$params-&gt;{&#39;directory&#39;} = $_[0];
+</span><span class="">  356: 	} else {
+</span><span class="">  357: 		$params = Params::Get::get_params(undef, \@_);
+</span><span class="">  358: 	}
+</span><span class="">  359: 
+</span><span class="">  360: 	# Premise: $class is one of three mutually exclusive types:
+</span><span class="">  361: 	#   (a) undef   -- ::new() function form; any arg would have become $class
+</span><span class="">  362: 	#   (b) blessed -- called on an existing object (clone request)
+</span><span class="">  363: 	#   (c) string  -- called as Genealogy::Wills-&gt;new() class method
+</span><span class="killed tooltip" data-tooltip="Mutations here were killed. Tests are effectively covering this logic."><span class="lcsaj-tip"><span class="lcsaj-dot">●</span><span class="lcsaj-tip-text">364 → 364 → 376</span></span>  364: 	if(!defined($class)) {
+</span><p> <b> Mutants (Total: 1, Killed: 1, Survived: 0)</b><p><span class="">  365: 		# (a) ::new() with no args. Params::Get returns {} for empty input,
+</span><span class="">  366: 		#     so no inner check is needed -- the carp branch was unreachable.
+</span><span class="">  367: 		#     Conclusion: default the class to this package and proceed normally.
+</span><span class="">  368: 		$class = __PACKAGE__;
+</span><span class="">  369: 	} elsif(blessed($class)) {
+</span><span class="">  370: 		# (b) Clone the object. Merge caller overrides on top of the original;
+</span><span class="">  371: 		# // {} handles the no-args case where Params::Get returns undef.
+</span><span class="killed tooltip" data-tooltip="Mutations here were killed. Tests are effectively covering this logic.">  372: 		return bless { %{$class}, %{$params // {}} }, ref($class);
+</span><p> <b> Mutants (Total: 2, Killed: 2, Survived: 0)</b><p><span class="">  373: 	}
+</span><span class="">  374: 	# Post-condition: $class is now a valid package name string.
+</span><span class="">  375: 
+</span><span class="killed tooltip" data-tooltip="Mutations here were killed. Tests are effectively covering this logic."><span class="lcsaj-tip"><span class="lcsaj-dot">●</span><span class="lcsaj-tip-text">376 → 376 → 386</span></span>  376: 	if(defined($params-&gt;{&#39;config_file&#39;}) &amp;&amp; !-r $params-&gt;{&#39;config_file&#39;}) {
+</span><p> <b> Mutants (Total: 1, Killed: 1, Survived: 0)</b><p><span class="">  377: 		Carp::croak(&quot;Can&#39;t load configuration from &quot; . $params-&gt;{&#39;config_file&#39;});
+</span><span class="">  378: 	}
+</span><span class="">  379: 
+</span><span class="">  380: 	# Validate the caller-supplied logger BEFORE Object::Configure::configure()
+</span><span class="">  381: 	# runs. configure() always replaces the logger with its own Log::Abstraction
+</span><span class="">  382: 	# instance (see LIMITATIONS, &quot;logger argument is silently discarded&quot;), so any
+</span><span class="">  383: 	# check performed AFTER configure() would be testing the replacement object,
+</span><span class="">  384: 	# not the one the caller passed. Validating here ensures that a caller who
+</span><span class="">  385: 	# passes an object lacking info()/error() gets an early, actionable croak.
+</span><span class="killed tooltip" data-tooltip="Mutations here were killed. Tests are effectively covering this logic."><span class="lcsaj-tip"><span class="lcsaj-dot">●</span><span class="lcsaj-tip-text">386 → 386 → 393</span></span>  386: 	if(defined $params-&gt;{&#39;logger&#39;}) {
+</span><p> <b> Mutants (Total: 1, Killed: 1, Survived: 0)</b><p><span class="">  387: 		# Modus Tollens: if the logger cannot satisfy required capabilities, reject now.
+</span><span class="">  388: 		my $l = $params-&gt;{&#39;logger&#39;};
+</span><span class="">  389: 		Carp::croak(&#39;Logger must be an object with info() and error() methods&#39;)
+</span><span class="">  390: 			unless blessed($l) &amp;&amp; $l-&gt;can(&#39;info&#39;) &amp;&amp; $l-&gt;can(&#39;error&#39;);
+</span><span class="">  391: 	}
+</span><span class="">  392: 
+</span><span class=""><span class="lcsaj-tip"><span class="lcsaj-dot">●</span><span class="lcsaj-tip-text">393 → 399 → 405</span></span>  393: 	$params = Object::Configure::configure($class, $params);
+</span><span class="">  394: 
+</span><span class="">  395: 	# use the compile-time constant; no %INC scan, no object allocation.
+</span><span class="">  396: 	$params-&gt;{&#39;directory&#39;} //= $MODULE_DATA_DIR;
+</span><span class="">  397: 
+</span><span class="">  398: 	# -d fills the OS stat cache; -r _ reads it without a second syscall.
+</span><span class="killed tooltip" data-tooltip="Mutations here were killed. Tests are effectively covering this logic.">  399: 	unless(-d $params-&gt;{&#39;directory&#39;} &amp;&amp; -r _) {
+</span><p> <b> Mutants (Total: 1, Killed: 1, Survived: 0)</b><p><span class="">  400: 		Carp::carp(__PACKAGE__ . &#39;: &#39; . $params-&gt;{&#39;directory&#39;} . &#39; is not a directory&#39;);
+</span><span class="">  401: 		return;
+</span><span class="">  402: 	}
+</span><span class="">  403: 
+</span><span class="">  404: 	# cache_duration defaults to the module constant; callers may override it.
+</span><span class="killed tooltip" data-tooltip="Mutations here were killed. Tests are effectively covering this logic.">  405: 	return bless {
+</span><p> <b> Mutants (Total: 2, Killed: 2, Survived: 0)</b><p><span class="">  406: 		cache_duration =&gt; $DEFAULT_CACHE_DURATION,
+</span><span class="">  407: 		%{$params}
+</span><span class="">  408: 	}, $class;
+</span><span class="">  409: }
+</span><span class="">  410: 
+</span><span class="">  411: =head2 search
+</span><span class="">  412: 
+</span><span class="">  413: Search the wills database for records that match the criteria you provide.
+</span><span class="">  414: 
+</span><span class="">  415: The last name (C&lt;last&gt;) is the only required field. All other fields are
+</span><span class="">  416: optional and narrow the results further. If more than one field is given, a
+</span><span class="">  417: record must match B&lt;all&gt; of them to be returned.
+</span><span class="">  418: 
+</span><span class="">  419: B&lt;Important -- context matters&gt;: what you get back depends on how you call the
+</span><span class="">  420: method:
+</span><span class="">  421: 
+</span><span class="">  422: =over 4
+</span><span class="">  423: 
+</span><span class="">  424: =item * B&lt;List context&gt; (C&lt;my @results = $w-E&lt;gt&gt;search(...)&gt;)
+</span><span class="">  425: 
+</span><span class="">  426: Returns B&lt;all&gt; matching records as a list of hash references. Returns an empty
+</span><span class="">  427: list (C&lt;()&gt;) when nothing matches.
+</span><span class="">  428: 
+</span><span class="">  429: =item * B&lt;Scalar context&gt; (C&lt;my $result = $w-E&lt;gt&gt;search(...)&gt;)
+</span><span class="">  430: 
+</span><span class="">  431: Returns B&lt;one&gt; hash reference (the first match found), or C&lt;undef&gt; when
+</span><span class="">  432: nothing matches.
+</span><span class="">  433: 
+</span><span class="">  434: =back
+</span><span class="">  435: 
+</span><span class="">  436: Each returned hash reference has these keys:
+</span><span class="">  437: 
+</span><span class="">  438:     first  -- first name (string)
+</span><span class="">  439:     last   -- last name (string)
+</span><span class="">  440:     middle -- middle name (string, or undef if not recorded)
+</span><span class="">  441:     town   -- town, e.g. &quot;Canterbury, Kent, England&quot; (string, or undef)
+</span><span class="">  442:     year   -- year the will was proved (integer, or undef)
+</span><span class="">  443:     url    -- full URL to the source page, e.g. &quot;https://freepages...&quot;
+</span><span class="">  444: 
+</span><span class="">  445: The C&lt;url&gt; field always starts with C&lt;https://&gt;.
+</span><span class="">  446: 
+</span><span class="">  447: =head3 ARGUMENTS
+</span><span class="">  448: 
+</span><span class="">  449: =over 4
+</span><span class="">  450: 
+</span><span class="">  451: =item * C&lt;last&gt; (required, string)
+</span><span class="">  452: 
+</span><span class="">  453: The surname (last name, family name) to search for.
+</span><span class="">  454: 
+</span><span class="">  455: Must be non-empty and contain only letters, digits, underscores (the C&lt;\w&gt;
+</span><span class="">  456: set), and hyphens. Any other characters (including apostrophes) cause the
+</span><span class="">  457: call to fail validation. For example, C&lt;&quot;O&#39;Brien&quot;&gt; must be passed as
+</span><span class="">  458: C&lt;&quot;OBrien&quot;&gt;.
+</span><span class="">  459: 
+</span><span class="">  460: The search is B&lt;exact-match&gt;: C&lt;&quot;Smith&quot;&gt; finds only the exact string
+</span><span class="">  461: C&lt;&quot;Smith&quot;&gt;, not C&lt;&quot;Smithson&quot;&gt;.
+</span><span class="">  462: 
+</span><span class="">  463: =item * C&lt;first&gt; (optional, string, 1-100 characters)
+</span><span class="">  464: 
+</span><span class="">  465: The first name (given name) to filter by.
+</span><span class="">  466: 
+</span><span class="">  467: =item * C&lt;middle&gt; (optional, string, 1-100 characters)
+</span><span class="">  468: 
+</span><span class="">  469: The middle name to filter by.
+</span><span class="">  470: 
+</span><span class="">  471: =item * C&lt;town&gt; (optional, string, 1-100 characters)
+</span><span class="">  472: 
+</span><span class="">  473: The town to filter by. Records use the format C&lt;&quot;Townname, Kent, England&quot;&gt;.
+</span><span class="">  474: Use the exact spelling seen in earlier results, or leave this out and
+</span><span class="">  475: narrow by other fields instead.
+</span><span class="">  476: 
+</span><span class="">  477: =item * C&lt;year&gt; (optional, integer, 1 to current year)
+</span><span class="">  478: 
+</span><span class="">  479: The year the will was proved. Must be a positive whole number no greater
+</span><span class="">  480: than the current calendar year.
+</span><span class="">  481: 
+</span><span class="">  482: =back
+</span><span class="">  483: 
+</span><span class="">  484: You may pass arguments in three ways:
+</span><span class="">  485: 
+</span><span class="">  486:     $w-&gt;search(last =&gt; &#39;Smith&#39;)              # flat key-value list
+</span><span class="">  487:     $w-&gt;search({ last =&gt; &#39;Smith&#39; })          # hash reference
+</span><span class="">  488:     $w-&gt;search(&#39;Smith&#39;)                      # bare string = last name only
+</span><span class="">  489: 
+</span><span class="">  490: =head3 RETURNS
+</span><span class="">  491: 
+</span><span class="">  492: B&lt;List context&gt;: a list of hash references (may be empty).
+</span><span class="">  493: 
+</span><span class="">  494: B&lt;Scalar context&gt;: one hash reference, or C&lt;undef&gt; if nothing matched.
+</span><span class="">  495: 
+</span><span class="">  496: Each hash reference has these keys: C&lt;first&gt;, C&lt;last&gt;, C&lt;middle&gt;, C&lt;town&gt;,
+</span><span class="">  497: C&lt;year&gt;, C&lt;url&gt;.
+</span><span class="">  498: 
+</span><span class="">  499: =head3 EXAMPLE
+</span><span class="">  500: 
+</span><span class="">  501:     my $w = Genealogy::Wills-&gt;new();
+</span><span class="">  502: 
+</span><span class="">  503:     # All records for the surname &quot;Cowell&quot;
+</span><span class="">  504:     my @all = $w-&gt;search(last =&gt; &#39;Cowell&#39;);
+</span><span class="">  505:     print scalar(@all), &quot; records found.\n&quot;;
+</span><span class="">  506: 
+</span><span class="">  507:     # Bare string shortcut
+</span><span class="">  508:     my @smiths = $w-&gt;search(&#39;Smith&#39;);
+</span><span class="">  509: 
+</span><span class="">  510:     # Multiple filters
+</span><span class="">  511:     my @hits = $w-&gt;search(
+</span><span class="">  512:         first =&gt; &#39;Stephen&#39;,
+</span><span class="">  513:         last  =&gt; &#39;Carlton&#39;,
+</span><span class="">  514:         town  =&gt; &#39;Ash, Kent, England&#39;,
+</span><span class="">  515:     );
+</span><span class="">  516: 
+</span><span class="">  517:     # Scalar context: one result or undef
+</span><span class="">  518:     my $one = $w-&gt;search(last =&gt; &#39;Horne&#39;);
+</span><span class="">  519:     if (defined $one) {
+</span><span class="">  520:         printf &quot;%s %s (%d): %s\n&quot;,
+</span><span class="">  521:             $one-&gt;{first}, $one-&gt;{last}, $one-&gt;{year}, $one-&gt;{url};
+</span><span class="">  522:     }
+</span><span class="">  523: 
+</span><span class="">  524:     # url always starts with https://
+</span><span class="">  525:     for my $r ($w-&gt;search(last =&gt; &#39;Smith&#39;)) {
+</span><span class="">  526:         print $r-&gt;{url}, &quot;\n&quot;;
+</span><span class="">  527:     }
+</span><span class="">  528: 
+</span><span class="">  529: =head3 API SPECIFICATION
+</span><span class="">  530: 
+</span><span class="">  531: =head4 input
+</span><span class="">  532: 
+</span><span class="">  533:     schema =&gt; {
+</span><span class="">  534:         last   =&gt; { type =&gt; &#39;string&#39;,
+</span><span class="">  535:                     min  =&gt; 1, max =&gt; 100,
+</span><span class="">  536:                     matches =&gt; qr/^[\w-]+\z/a },
+</span><span class="">  537:         first  =&gt; { type =&gt; &#39;string&#39;,
+</span><span class="">  538:                     min  =&gt; 1, max =&gt; 100,
+</span><span class="">  539:                     optional =&gt; 1 },
+</span><span class="">  540:         middle =&gt; { type =&gt; &#39;string&#39;,
+</span><span class="">  541:                     min  =&gt; 1, max =&gt; 100,
+</span><span class="">  542:                     optional =&gt; 1 },
+</span><span class="">  543:         town   =&gt; { type =&gt; &#39;string&#39;,
+</span><span class="">  544:                 min  =&gt; 1, max =&gt; 100,
+</span><span class="">  545:                     optional =&gt; 1 },
+</span><span class="">  546:         year   =&gt; { type =&gt; &#39;integer&#39;,
+</span><span class="">  547:                     min  =&gt; 1, max =&gt; $MAX_WILL_YEAR,
+</span><span class="">  548:                     optional =&gt; 1 },
+</span><span class="">  549:     };
+</span><span class="">  550: 
+</span><span class="">  551: C&lt;$MAX_WILL_YEAR&gt; is C&lt;(localtime)[5] + 1900&gt; computed once at module load.
+</span><span class="">  552: C&lt;Params::Get::get_params(&#39;last&#39;, ...)&gt; maps a bare string argument to
+</span><span class="">  553: C&lt;&lt; { last =&gt; $string } &gt;&gt; before validation runs.
+</span><span class="">  554: The schema hashref itself is a module-level constant allocated once at load
+</span><span class="">  555: time and shared across all calls; it is never modified at runtime.
+</span><span class="">  556: 
+</span><span class="">  557: =head4 output
+</span><span class="">  558: 
+</span><span class="">  559:     # List context -- no Return::Set wrapping
+</span><span class="">  560:     Returns: Array of HashRef
+</span><span class="">  561:              Each HashRef: { first  =&gt; { type =&gt; &#39;string&#39;,  optional =&gt; 1 },
+</span><span class="">  562:                              last   =&gt; { type =&gt; &#39;string&#39; },
+</span><span class="">  563:                              middle =&gt; { type =&gt; &#39;string&#39;,  optional =&gt; 1 },
+</span><span class="">  564:                              town   =&gt; { type =&gt; &#39;string&#39;,  optional =&gt; 1 },
+</span><span class="">  565:                              year   =&gt; { type =&gt; &#39;integer&#39;, optional =&gt; 1 },
+</span><span class="">  566:                              url    =&gt; { type =&gt; &#39;string&#39;,  matches  =&gt; qr/^https:\/\// },
+</span><span class="">  567:                            }
+</span><span class="">  568:              Empty list when nothing matches.
+</span><span class="">  569: 
+</span><span class="">  570:     # Scalar context -- wrapped by Return::Set
+</span><span class="">  571:     Return::Set::set_return($will, { type =&gt; &#39;hashref&#39;, min =&gt; 1 });
+</span><span class="">  572:     Returns: HashRef (same shape) | undef
+</span><span class="">  573: 
+</span><span class="">  574: =head3 MESSAGES
+</span><span class="">  575: 
+</span><span class="">  576: =over 4
+</span><span class="">  577: 
+</span><span class="">  578: =item B&lt;search() must be called on an object&gt;
+</span><span class="">  579: 
+</span><span class="">  580: Fatal. You called C&lt;search()&gt; as a class method
+</span><span class="">  581: (C&lt;Genealogy::Wills-E&lt;gt&gt;search(...)&gt;) instead of on an object. Create the
+</span><span class="">  582: object first with C&lt;new()&gt;, then call C&lt;search()&gt; on it.
+</span><span class="">  583: 
+</span><span class="">  584: =item B&lt;Usage: search({ last =E&lt;gt&gt; $last_name })&gt;
+</span><span class="">  585: 
+</span><span class="">  586: Fatal. C&lt;search()&gt; was called with no arguments at all.
+</span><span class="">  587: Always provide at least C&lt;last =E&lt;gt&gt; $name&gt;.
+</span><span class="">  588: 
+</span><span class="">  589: =item B&lt;Value for &#39;last&#39; is mandatory&gt;
+</span><span class="">  590: 
+</span><span class="">  591: Warning (not fatal). The C&lt;last&gt; argument was provided but its value was
+</span><span class="">  592: C&lt;undef&gt; or an empty string. C&lt;search()&gt; returns no results in this case.
+</span><span class="">  593: Supply a non-empty string.
+</span><span class="">  594: 
+</span><span class="">  595: =item B&lt;Can&#39;t open the wills database&gt;
+</span><span class="">  596: 
+</span><span class="">  597: Fatal. The internal database object could not be created. The database file
+</span><span class="">  598: may be missing or corrupted. Rebuild with C&lt;perl bin/create_db.PL -f&gt;.
+</span><span class="">  599: 
+</span><span class="">  600: =back
+</span><span class="">  601: 
+</span><span class="">  602: =head3 PSEUDOCODE
+</span><span class="">  603: 
+</span><span class="">  604: A plain-English description of what C&lt;search()&gt; does, step by step:
+</span><span class="">  605: 
+</span><span class="">  606:     1. If the caller is not a Genealogy::Wills object, die immediately.
+</span><span class="">  607: 
+</span><span class="">  608:     2. If no arguments were given, die immediately.
+</span><span class="">  609: 
+</span><span class="">  610:     3. Parse the arguments:
+</span><span class="">  611:          - A single bare string becomes { last =&gt; $string }.
+</span><span class="">  612:          - A hash reference or flat key-value list is used as-is.
+</span><span class="">  613: 
+</span><span class="">  614:     4. If &#39;last&#39; is undef after parsing, print a warning and return
+</span><span class="">  615:        nothing (an empty list or undef, depending on context).
+</span><span class="">  616: 
+</span><span class="">  617:     5. Validate the parsed arguments:
+</span><span class="">  618:          - &#39;last&#39; must match /^[\w-]+$/ and be 1-100 characters.
+</span><span class="">  619:          - &#39;first&#39;, &#39;middle&#39;, &#39;town&#39;: optional strings, 1-100 characters each.
+</span><span class="">  620:          - &#39;year&#39;: optional integer between 1 and the current year.
+</span><span class="">  621: 
+</span><span class="">  622:     6. (Removed: sanitization was a no-op. Validation in step 5 already
+</span><span class="">  623:        enforces [\w-] only via PVS matches =&gt; qr/^[\w-]+\z/a.)
+</span><span class="">  624: 
+</span><span class="">  625:     7. If this is the first search() call on this object, open the SQLite
+</span><span class="">  626:        database. Reuse the existing connection on subsequent calls.
+</span><span class="">  627: 
+</span><span class="">  628:     8. If the database could not be opened, die immediately.
+</span><span class="">  629: 
+</span><span class="">  630:     9. Execute the query:
+</span><span class="">  631:          List context:
+</span><span class="">  632:            Fetch all matching rows.
+</span><span class="">  633:            Prepend &quot;https://&quot; to the url of every row.
+</span><span class="">  634:            Intern all strings (Data::Reuse::fixate) to save memory.
+</span><span class="">  635:            Return the list of hashrefs.
+</span><span class="">  636: 
+</span><span class="">  637:          Scalar context:
+</span><span class="">  638:            Fetch the first matching row.
+</span><span class="">  639:            Prepend &quot;https://&quot; to its url.
+</span><span class="">  640:            Intern all strings.
+</span><span class="">  641:            Return the hashref (or undef if nothing matched).
+</span><span class="">  642: 
+</span><span class="">  643: =cut
+</span><span class="">  644: 
+</span><span class="">  645: sub search {
+</span><span class=""><span class="lcsaj-tip"><span class="lcsaj-dot">●</span><span class="lcsaj-tip-text">646 → 655 → 663</span></span>  646: 	my $self = shift;
+</span><span class="">  647: 
+</span><span class="">  648: 	Carp::croak(&#39;search() must be called on an object&#39;) unless blessed($self);
+</span><span class="">  649: 	Carp::croak(&#39;Usage: search({ last =&gt; $last_name })&#39;) unless @_;
+</span><span class="">  650: 
+</span><span class="">  651: 	my $args = Params::Get::get_params(&#39;last&#39;, @_);
+</span><span class="">  652: 
+</span><span class="">  653: 	# Checked before validation: Params::Validate::Strict &gt;= 0.41 croaks on an
+</span><span class="">  654: 	# undef required string, which would bypass this documented carp-and-return.
+</span><span class="killed tooltip" data-tooltip="Mutations here were killed. Tests are effectively covering this logic.">  655: 	unless(defined($args-&gt;{&#39;last&#39;})) {
+</span><p> <b> Mutants (Total: 1, Killed: 1, Survived: 0)</b><p><span class="">  656: 		Carp::carp(&quot;Value for &#39;last&#39; is mandatory&quot;);
+</span><span class="">  657: 		return;
+</span><span class="">  658: 	}
+</span><span class="">  659: 
+</span><span class="">  660: 	# $SEARCH_SCHEMA is the module-level constant; no per-call allocation.
+</span><span class="">  661: 	# local $@ guards against Params::Validate::Strict&#39;s internal eval() calls
+</span><span class="">  662: 	# resetting the caller&#39;s $@ to &#39;&#39; on a successful validation pass.
+</span><span class=""><span class="lcsaj-tip"><span class="lcsaj-dot">●</span><span class="lcsaj-tip-text">663 → 677 → 684</span></span>  663: 	my $params = do {
+</span><span class="">  664: 		local $@;
+</span><span class="">  665: 		Params::Validate::Strict::validate_strict({
+</span><span class="">  666: 			args   =&gt; $args,
+</span><span class="">  667: 			schema =&gt; $SEARCH_SCHEMA,
+</span><span class="">  668: 		});
+</span><span class="">  669: 	};
+</span><span class="">  670: 	# (Transitive Reduction): PVS already enforced matches =&gt; qr/^[\w-]+\z/a above.
+</span><span class="">  671: 	# Any value reaching this point is structurally valid; re-sanitization is a no-op.
+</span><span class="">  672: 
+</span><span class="">  673: 	$self-&gt;{&#39;wills&#39;} ||= Genealogy::Wills::wills-&gt;new(no_entry =&gt; 1, no_fixate =&gt; 1, %{$self});
+</span><span class="">  674: 
+</span><span class="">  675: 	Carp::croak(&quot;Can&#39;t open the wills database&quot;) unless defined($self-&gt;{&#39;wills&#39;});
+</span><span class="">  676: 
+</span><span class="killed tooltip" data-tooltip="Mutations here were killed. Tests are effectively covering this logic.">  677: 	if(wantarray) {
+</span><p> <b> Mutants (Total: 1, Killed: 1, Survived: 0)</b><p><span class="">  678: 		# normalize to [] so the loop and return are unconditional;
+</span><span class="">  679: 		# eliminates a branch and makes the empty-result path explicit.
+</span><span class="">  680: 		my $wills = $self-&gt;{&#39;wills&#39;}-&gt;selectall_hashref($params) // [];
+</span><span class="">  681: 		_decorate_will($_) for @{$wills};
+</span><span class="killed tooltip" data-tooltip="Mutations here were killed. Tests are effectively covering this logic.">  682: 		return @{$wills};
+</span><p> <b> Mutants (Total: 2, Killed: 2, Survived: 0)</b><p><span class="">  683: 	}
+</span><span class="killed tooltip" data-tooltip="Mutations here were killed. Tests are effectively covering this logic."><span class="lcsaj-tip"><span class="lcsaj-dot">●</span><span class="lcsaj-tip-text">684 → 684 → 687</span></span>  684: 	if(defined(my $will = $self-&gt;{&#39;wills&#39;}-&gt;fetchrow_hashref($params))) {
+</span><p> <b> Mutants (Total: 1, Killed: 1, Survived: 0)</b><p><span class="killed tooltip" data-tooltip="Mutations here were killed. Tests are effectively covering this logic.">  685: 		return Return::Set::set_return(_decorate_will($will), { &#39;type&#39; =&gt; &#39;hashref&#39;, &#39;min&#39; =&gt; 1 });
+</span><p> <b> Mutants (Total: 2, Killed: 2, Survived: 0)</b><p><span class="">  686: 	}
+</span><span class="">  687: 	return;
+</span><span class="">  688: }
+</span><span class="">  689: 
+</span><span class="">  690: # _decorate_will -- prepend the https:// scheme to a DB result and intern its strings.
+</span><span class="">  691: # Entry: $will -- a hashref row from the DB layer (url stored without scheme)
+</span><span class="">  692: # Side effects: mutates $will-&gt;{&#39;url&#39;} in place; interns all string values via fixate
+</span><span class="">  693: # Exit: returns $will (same ref) for chaining
+</span><span class="">  694: sub _decorate_will :Protected {
+</span><span class="">  695: 	my $will = shift;
+</span><span class="">  696: 	$will-&gt;{&#39;url&#39;} = &#39;https://&#39; . $will-&gt;{&#39;url&#39;};
+</span><span class="">  697: 	Data::Reuse::fixate(%{$will});
+</span><span class="killed tooltip" data-tooltip="Mutations here were killed. Tests are effectively covering this logic.">  698: 	return $will;
+</span><p> <b> Mutants (Total: 2, Killed: 2, Survived: 0)</b><p><span class="">  699: }
+</span><span class="">  700: 
+</span><span class="">  701: =head1 COMMON PITFALLS
+</span><span class="">  702: 
+</span><span class="">  703: This section describes the most common mistakes when using this module.
+</span><span class="">  704: Read it before reporting a bug.
+</span><span class="">  705: 
+</span><span class="">  706: =head2 List context vs. scalar context give different results
+</span><span class="">  707: 
+</span><span class="">  708: This is the single most important thing to understand. The same call returns
+</span><span class="">  709: different things depending on whether you store the result in an array or a
+</span><span class="">  710: scalar variable:
+</span><span class="">  711: 
+</span><span class="">  712:     my @all   = $wills-&gt;search(last =&gt; &#39;Smith&#39;);  # ALL Smiths (may be many)
+</span><span class="">  713:     my $first = $wills-&gt;search(last =&gt; &#39;Smith&#39;);  # ONE Smith only
+</span><span class="">  714: 
+</span><span class="">  715: If you accidentally write C&lt;my $r = $wills-E&lt;gt&gt;search(...)&gt;, you get at most
+</span><span class="">  716: one record even if hundreds matched. Use C&lt;my @results = ...&gt; unless you
+</span><span class="">  717: specifically want only the first match.
+</span><span class="">  718: 
+</span><span class="">  719: =head2 new() returns undef on failure -- it does not crash
+</span><span class="">  720: 
+</span><span class="">  721: If the directory does not exist or cannot be read, C&lt;new()&gt; prints a warning
+</span><span class="">  722: and returns C&lt;undef&gt;. Your program does B&lt;not&gt; stop. If you then call
+</span><span class="">  723: C&lt;search()&gt; on the C&lt;undef&gt; value, it will crash later with an unhelpful error.
+</span><span class="">  724: 
+</span><span class="">  725: Always check the return value:
+</span><span class="">  726: 
+</span><span class="">  727:     my $wills = Genealogy::Wills-&gt;new();
+</span><span class="">  728:     die &quot;Could not load wills database&quot; unless defined $wills;
+</span><span class="">  729: 
+</span><span class="">  730: =head2 No arguments is fatal; undef is only a warning
+</span><span class="">  731: 
+</span><span class="">  732: These two situations look similar but have very different consequences:
+</span><span class="">  733: 
+</span><span class="">  734:     $wills-&gt;search();               # FATAL -- program stops with an exception
+</span><span class="">  735:     $wills-&gt;search(last =&gt; undef);  # WARNING only -- returns no results
+</span><span class="">  736: 
+</span><span class="">  737: Always provide at least C&lt;last =E&lt;gt&gt; $name&gt;.
+</span><span class="">  738: 
+</span><span class="">  739: =head2 The url field already contains https://
+</span><span class="">  740: 
+</span><span class="">  741: Every returned record has its C&lt;url&gt; field set to a full URL starting with
+</span><span class="">  742: C&lt;https://&gt;. Do not add the scheme prefix yourself:
+</span><span class="">  743: 
+</span><span class="">  744:     print $r-&gt;{url};               # correct: https://freepages.rootsweb.com/...
+</span><span class="">  745:     print &#39;https://&#39; . $r-&gt;{url}; # WRONG:   https://https://freepages...
+</span><span class="">  746: 
+</span><span class="">  747: =head2 Apostrophes and punctuation are rejected in last names
+</span><span class="">  748: 
+</span><span class="">  749: The module accepts only word characters (C&lt;\w&gt;) and hyphens in the C&lt;last&gt;
+</span><span class="">  750: argument. Any other character -- including apostrophes -- causes validation
+</span><span class="">  751: to fail, not silent stripping.
+</span><span class="">  752: 
+</span><span class="">  753:     $wills-&gt;search(last =&gt; &quot;O&#39;Brien&quot;);  # FAILS validation; pass &quot;OBrien&quot;
+</span><span class="">  754: 
+</span><span class="">  755: If the record you are looking for has a name like C&lt;O&#39;Brien&gt;, search for
+</span><span class="">  756: C&lt;OBrien&gt; instead (that is how it was recorded in the database).
+</span><span class="">  757: 
+</span><span class="">  758: =head2 Search is exact-match -- no wildcards or fuzzy matching
+</span><span class="">  759: 
+</span><span class="">  760: The query looks for an exact match on every field you provide. Partial
+</span><span class="">  761: last names and wildcard patterns (such as C&lt;Smith*&gt;) are not supported
+</span><span class="">  762: through this interface.
+</span><span class="">  763: 
+</span><span class="">  764:     $wills-&gt;search(last =&gt; &#39;Smith&#39;);  # finds &quot;Smith&quot; only
+</span><span class="">  765:     # Does NOT find &quot;Smithson&quot;, &quot;Blacksmith&quot;, &quot;Goldsmith&quot;, etc.
+</span><span class="">  766: 
+</span><span class="">  767: =head2 The config file key uses double underscores, not colons
+</span><span class="">  768: 
+</span><span class="">  769: When using a YAML (or other) config file, the section name for this class
+</span><span class="">  770: must use two underscores in place of each C&lt;::&gt; in the package name:
+</span><span class="">  771: 
+</span><span class="">  772:     # CORRECT
+</span><span class="">  773:     Genealogy__Wills:
+</span><span class="">  774:       directory: /var/data/wills
+</span><span class="">  775: 
+</span><span class="">  776:     # WRONG (causes the config to be silently ignored)
+</span><span class="">  777:     Genealogy::Wills:
+</span><span class="">  778:       directory: /var/data/wills
+</span><span class="">  779: 
+</span><span class="">  780: The same rule applies to environment variable overrides:
+</span><span class="">  781: C&lt;Genealogy__Wills__directory=/tmp/wills&gt;.
+</span><span class="">  782: 
+</span><span class="">  783: =head2 Do not use the function-call syntax with arguments
+</span><span class="">  784: 
+</span><span class="">  785: Calling C&lt;new()&gt; as a plain function (C&lt;::&gt; instead of C&lt;-E&lt;gt&gt;&gt;) with
+</span><span class="">  786: arguments does not work correctly. The first argument is misread as the
+</span><span class="">  787: class name.
+</span><span class="">  788: 
+</span><span class="">  789:     Genealogy::Wills-&gt;new()            # correct -- arrow syntax
+</span><span class="">  790:     Genealogy::Wills::new()            # tolerated -- no args, defaults to package
+</span><span class="">  791:     Genealogy::Wills::new(&#39;/data&#39;)     # WRONG -- &#39;/data&#39; is misused as class name
+</span><span class="">  792: 
+</span><span class="">  793: =head2 The year upper limit is fixed when the module loads
+</span><span class="">  794: 
+</span><span class="">  795: The maximum allowed C&lt;year&gt; value is computed once the first time
+</span><span class="">  796: C&lt;use Genealogy::Wills&gt; is executed. If your process runs for a very long
+</span><span class="">  797: time and crosses a year boundary (e.g. from 31 December to 1 January), the
+</span><span class="">  798: cap will be stale by one year until the module is reloaded.
+</span><span class="">  799: 
+</span><span class="">  800: =head1 LIMITATIONS
+</span><span class="">  801: 
+</span><span class="">  802: =over 4
+</span><span class="">  803: 
+</span><span class="">  804: =item * Only data from Kent is available at the moment.
+</span><span class="">  805: 
+</span><span class="">  806: =item * B&lt;C&lt;::new()&gt; with arguments is unsupported.&gt;
+</span><span class="">  807: 
+</span><span class="">  808: C&lt;Genealogy::Wills::new(&#39;Smith&#39;)&gt; shifts C&lt;&#39;Smith&#39;&gt; into C&lt;$class&gt; and
+</span><span class="">  809: attempts to bless into it. Only the no-argument form
+</span><span class="">  810: C&lt;Genealogy::Wills::new()&gt; is partially handled (it defaults to
+</span><span class="">  811: C&lt;__PACKAGE__&gt;). Always use the arrow form: C&lt;&lt; Genealogy::Wills-&gt;new() &gt;&gt;.
+</span><span class="">  812: 
+</span><span class="">  813: =item * B&lt;Year upper bound is capped at load time.&gt;
+</span><span class="">  814: 
+</span><span class="">  815: C&lt;MAX_WILL_YEAR&gt; is computed once when the module is first loaded. In the
+</span><span class="">  816: unlikely event the module remains loaded across a year boundary the cap will
+</span><span class="">  817: be one year stale.
+</span><span class="">  818: 
+</span><span class="">  819: =item * B&lt;No full-text or fuzzy search.&gt;
+</span><span class="">  820: 
+</span><span class="">  821: Searches are exact-match on the columns provided. There is no fuzzy or
+</span><span class="">  822: phonetic matching (e.g. Soundex, Levenshtein distance). Wildcard support
+</span><span class="">  823: depends on the C&lt;Database::Abstraction&gt; layer.
+</span><span class="">  824: 
+</span><span class="">  825: =item * B&lt;The C&lt;logger&gt; argument is silently discarded.&gt;
+</span><span class="">  826: 
+</span><span class="">  827: C&lt;Object::Configure&gt; always supplies its own C&lt;Log::Abstraction&gt; logger.
+</span><span class="">  828: Any object passed as C&lt;logger&gt; to C&lt;new()&gt; is replaced before it is stored.
+</span><span class="">  829: See the L&lt;/SECURITY&gt; section, Finding 3.
+</span><span class="">  830: 
+</span><span class="">  831: =item * B&lt;Single database source.&gt;
+</span><span class="">  832: 
+</span><span class="">  833: The data comes from a single scraped source (the Kent Wills Transcript). It
+</span><span class="">  834: does not cover wills from other counties or archives.
+</span><span class="">  835: 
+</span><span class="">  836: =back
+</span><span class="">  837: 
+</span><span class="">  838: =head1 SECURITY
+</span><span class="">  839: 
+</span><span class="">  840: This section documents the attack surface of the module, the controls in
+</span><span class="">  841: place, and known open findings. It is intended for developers integrating
+</span><span class="">  842: this module into a web application or CGI script.
+</span><span class="">  843: 
+</span><span class="">  844: =head2 Attack surface summary
+</span><span class="">  845: 
+</span><span class="">  846: The module has two entry points: C&lt;new()&gt; and C&lt;search()&gt;. Neither reads
+</span><span class="">  847: from C&lt;%ENV&gt;, C&lt;STDIN&gt;, or any HTTP source directly. In a CGI context,
+</span><span class="">  848: the calling script is responsible for parsing HTTP inputs before passing
+</span><span class="">  849: them to this module.
+</span><span class="">  850: 
+</span><span class="">  851: =head2 Controls in place
+</span><span class="">  852: 
+</span><span class="">  853: =over 4
+</span><span class="">  854: 
+</span><span class="">  855: =item * C&lt;last&gt; is strictly validated
+</span><span class="">  856: 
+</span><span class="">  857: C&lt;Params::Validate::Strict&gt; enforces C&lt;matches =E&lt;gt&gt; qr/^[\w-]+\z/a&gt; on
+</span><span class="">  858: the C&lt;last&gt; argument before any database call. This blocks SQL injection,
+</span><span class="">  859: XSS, shell metacharacters, CRLF sequences, and null bytes for that field.
+</span><span class="">  860: The C&lt;/a&gt; modifier restricts C&lt;\w&gt; to ASCII C&lt;[0-9A-Za-z_]&gt;, blocking
+</span><span class="">  861: Unicode homograph queries. The C&lt;\z&gt; anchor is strictly end-of-string,
+</span><span class="">  862: unlike C&lt;$&gt; which matches before a trailing newline.
+</span><span class="">  863: 
+</span><span class="">  864: =item * C&lt;year&gt; is range-validated as an integer
+</span><span class="">  865: 
+</span><span class="">  866: C&lt;Params::Validate::Strict&gt; enforces C&lt;type =E&lt;gt&gt; &#39;integer&#39;&gt;, C&lt;min =E&lt;gt&gt; 1&gt;,
+</span><span class="">  867: and C&lt;max =E&lt;gt&gt; MAX_WILL_YEAR&gt;. Non-integer strings, floats, and
+</span><span class="">  868: out-of-range values are all rejected before DB access.
+</span><span class="">  869: 
+</span><span class="">  870: =item * Directory and config-file paths are checked before use
+</span><span class="">  871: 
+</span><span class="">  872: C&lt;new()&gt; verifies C&lt;-d $dir &amp;&amp; -r _&gt; for the data directory and C&lt;-r&gt;
+</span><span class="">  873: for any C&lt;config_file&gt;. Paths that do not pass these checks cause C&lt;new()&gt;
+</span><span class="">  874: to return C&lt;undef&gt; (with a warning) or croak immediately.
+</span><span class="">  875: 
+</span><span class="">  876: =item * Logger injection is blocked by Object::Configure
+</span><span class="">  877: 
+</span><span class="">  878: C&lt;Object::Configure::configure()&gt; always replaces the caller-supplied
+</span><span class="">  879: C&lt;logger&gt; argument with its own C&lt;Log::Abstraction&gt; object, regardless
+</span><span class="">  880: of what was passed. A hostile logger (missing methods, wrong type, or
+</span><span class="">  881: carrying malicious extra methods) is discarded before any logging call
+</span><span class="">  882: occurs. The module-level interface check C&lt;(blessed &amp;&amp; can &#39;info&#39; &amp;&amp; can &#39;error&#39;)&gt;
+</span><span class="">  883: runs against the C&lt;Object::Configure&gt;-supplied logger, which always passes.
+</span><span class="">  884: 
+</span><span class="">  885: =item * No shell operations
+</span><span class="">  886: 
+</span><span class="">  887: The module performs no C&lt;system()&gt;, C&lt;exec()&gt;, backtick, or
+</span><span class="">  888: C&lt;open(FH, &quot;...|&quot;)&gt; calls. Shell metacharacters in any field pose no
+</span><span class="">  889: command-injection risk within this module.
+</span><span class="">  890: 
+</span><span class="">  891: =item * Database access is parameterised
+</span><span class="">  892: 
+</span><span class="">  893: All SQL is executed via C&lt;Database::Abstraction&gt; (v0.37+), which uses
+</span><span class="">  894: DBI prepared statements. Values are bound as parameters, not interpolated
+</span><span class="">  895: into SQL strings.
+</span><span class="">  896: 
+</span><span class="">  897: =back
+</span><span class="">  898: 
+</span><span class="">  899: =head2 Known findings
+</span><span class="">  900: 
+</span><span class="">  901: =over 4
+</span><span class="">  902: 
+</span><span class="">  903: =item * B&lt;Finding 1 (fixed): C&lt;first&gt;, C&lt;middle&gt;, C&lt;town&gt; now have C&lt;matches&gt; constraints&gt;
+</span><span class="">  904: 
+</span><span class="">  905: Previously these optional fields were validated for type and length only,
+</span><span class="">  906: allowing SQL metacharacters (C&lt;;&gt;, C&lt;=&gt;, C&lt;|&gt;, C&lt;E&lt;lt&gt;&gt;, C&lt;E&lt;gt&gt;&gt;,
+</span><span class="">  907: C&lt;\r&gt;, C&lt;\n&gt;, C&lt;\0&gt;) to reach the database layer verbatim.
+</span><span class="">  908: 
+</span><span class="">  909: B&lt;Applied fix&gt;: the schema now enforces:
+</span><span class="">  910: 
+</span><span class="">  911:     first/middle: matches =&gt; qr/^[\w &#39;.-]+\z/
+</span><span class="">  912:     town:         matches =&gt; qr/^[\w &#39;,.-]+\z/
+</span><span class="">  913: 
+</span><span class="">  914: These allow legitimate name characters (Unicode word chars, space,
+</span><span class="">  915: apostrophe as in C&lt;O&#39;Brien&gt;, period as in C&lt;St. John&gt;, hyphen as in
+</span><span class="">  916: C&lt;Mary-Anne&gt;, comma in town as in C&lt;&quot;Canterbury, Kent, England&quot;&gt;) while
+</span><span class="">  917: blocking injection metacharacters.
+</span><span class="">  918: 
+</span><span class="">  919: B&lt;Residual surface&gt;: the pattern C&lt;Smith&#39;--&gt;, which contains only
+</span><span class="">  920: apostrophe and hyphens, passes the constraint. It is neutralised by
+</span><span class="">  921: C&lt;Database::Abstraction&gt;&#39;s parameterised queries - the value is bound
+</span><span class="">  922: as a literal string, never interpolated into SQL.
+</span><span class="">  923: 
+</span><span class="">  924: B&lt;Primary defence&gt;: parameterised queries (C&lt;Database::Abstraction&gt;).
+</span><span class="">  925: The C&lt;matches&gt; constraint is defence-in-depth only.
+</span><span class="">  926: 
+</span><span class="">  927: B&lt;Test coverage&gt;: C&lt;t/cgi_security.t&gt;, section 10.
+</span><span class="">  928: 
+</span><span class="">  929: =item * B&lt;Finding 4: C&lt;Genealogy__Wills__directory&gt; environment variable can redirect the data directory&gt;
+</span><span class="">  930: 
+</span><span class="">  931: C&lt;Object::Configure&gt; reads environment variables of the form
+</span><span class="">  932: C&lt;Genealogy__Wills__key&gt; and merges them into the configuration before
+</span><span class="">  933: C&lt;new()&gt; applies defaults. Setting
+</span><span class="">  934: C&lt;Genealogy__Wills__directory=/attacker/path&gt; in the process environment
+</span><span class="">  935: redirects C&lt;new()&gt; to any SQLite file the attacker can create at that
+</span><span class="">  936: path, causing C&lt;search()&gt; to return results from a malicious database.
+</span><span class="">  937: 
+</span><span class="">  938: B&lt;Conditions required&gt;: the attacker must control the process environment
+</span><span class="">  939: (C&lt;%ENV&gt;) before C&lt;new()&gt; is called. In a CGI context this requires
+</span><span class="">  940: compromising the web server&#39;s environment-variable namespace, not merely
+</span><span class="">  941: sending HTTP headers.
+</span><span class="">  942: 
+</span><span class="">  943: B&lt;Mitigation&gt;: ensure the web server or process supervisor sanitises
+</span><span class="">  944: C&lt;%ENV&gt; before execution. The C&lt;-d $dir &amp;&amp; -r _&gt; check in C&lt;new()&gt;
+</span><span class="">  945: prevents non-existent paths but does not block a readable
+</span><span class="">  946: attacker-controlled directory.
+</span><span class="">  947: 
+</span><span class="">  948: B&lt;Test coverage&gt;: none (requires process-level ENV control; mocked ENV
+</span><span class="">  949: in tests does not reach C&lt;Object::Configure&gt;).
+</span><span class="">  950: 
+</span><span class="">  951: =item * B&lt;Finding 2 (fixed): C&lt;matches =E&lt;gt&gt; qr/^[\w-]+\z/a&gt; - Unicode and trailing-newline issues resolved&gt;
+</span><span class="">  952: 
+</span><span class="">  953: The C&lt;\w&gt; class without C&lt;/a&gt; matched Unicode word characters (Cyrillic,
+</span><span class="">  954: Greek, Hebrew, etc.), allowing a homograph query such as C&lt;&quot;\x{0430}mith&quot;&gt;
+</span><span class="">  955: to pass validation silently (returning zero results, not an error).
+</span><span class="">  956: 
+</span><span class="">  957: Additionally, the former C&lt;$&gt; anchor matches before a trailing C&lt;\n&gt;,
+</span><span class="">  958: meaning C&lt;&quot;Smith\n&quot;&gt; would have passed the pattern.
+</span><span class="">  959: 
+</span><span class="">  960: B&lt;Applied fix&gt;: the schema now uses C&lt;qr/^[\w-]+\z/a&gt;: C&lt;/a&gt; restricts
+</span><span class="">  961: C&lt;\w&gt; to ASCII C&lt;[0-9A-Za-z_]&gt;, and C&lt;\z&gt; anchors to the absolute
+</span><span class="">  962: end-of-string with no C&lt;\n&gt; exception. The C&lt;\-&gt; escape inside C&lt;[]&gt;
+</span><span class="">  963: has also been normalised to the idiomatic unescaped C&lt;-&gt; at the end
+</span><span class="">  964: of the character class.
+</span><span class="">  965: 
+</span><span class="">  966: B&lt;Test coverage&gt;: C&lt;t/cgi_security.t&gt;, section 19.
+</span><span class="">  967: 
+</span><span class="">  968: =item * B&lt;Finding 3: caller-supplied logger is silently discarded&gt;
+</span><span class="">  969: 
+</span><span class="">  970: C&lt;Object::Configure&gt; always replaces the C&lt;logger&gt; argument with a
+</span><span class="">  971: C&lt;Log::Abstraction&gt; instance. A caller who passes a custom logger (for
+</span><span class="">  972: example, a C&lt;Log::Log4perl&gt; object) will find it silently ignored. The
+</span><span class="">  973: POD documents this parameter, but its effect is a no-op.
+</span><span class="">  974: 
+</span><span class="">  975: B&lt;Impact&gt;: this is a usability limitation, not a security risk.
+</span><span class="">  976: 
+</span><span class="">  977: B&lt;Test coverage&gt;: C&lt;t/cgi_security.t&gt;, section 15.
+</span><span class="">  978: 
+</span><span class="">  979: =back
+</span><span class="">  980: 
+</span><span class="">  981: =head1 AUTHOR
+</span><span class="">  982: 
+</span><span class="">  983: Nigel Horne, C&lt;&lt; &lt;njh at nigelhorne.com&gt; &gt;&gt;
+</span><span class="">  984: 
+</span><span class="">  985: =head1 BUGS
+</span><span class="">  986: 
+</span><span class="">  987: Please report bugs at
+</span><span class="">  988: L&lt;https://rt.cpan.org/NoAuth/Bugs.html?Dist=Genealogy-Wills&gt;
+</span><span class="">  989: or by email to C&lt;bug-Genealogy-Wills@rt.cpan.org&gt;.
+</span><span class="">  990: 
+</span><span class="">  991: When reporting a bug, please include:
+</span><span class="">  992: 
+</span><span class="">  993: =over 4
+</span><span class="">  994: 
+</span><span class="">  995: =item * The version of this module (run C&lt;perl -MGenealogy::Wills -e &#39;print $Genealogy::Wills::VERSION&#39;&gt;).
+</span><span class="">  996: 
+</span><span class="">  997: =item * The version of Perl (run C&lt;perl -V&gt;).
+</span><span class="">  998: 
+</span><span class="">  999: =item * A short script that shows the problem.
+</span><span class=""> 1000: 
+</span><span class=""> 1001: =back
+</span><span class=""> 1002: 
+</span><span class=""> 1003: =head1 SEE ALSO
+</span><span class=""> 1004: 
+</span><span class=""> 1005: =over 4
+</span><span class=""> 1006: 
+</span><span class=""> 1007: =item * The Kent Wills Transcript
+</span><span class=""> 1008: 
+</span><span class=""> 1009: L&lt;https://freepages.rootsweb.com/~mrawson/genealogy/wills.html&gt;
+</span><span class=""> 1010: 
+</span><span class=""> 1011: =item * L&lt;Database::Abstraction&gt; -- the SQL layer used internally by this module.
+</span><span class=""> 1012: 
+</span><span class=""> 1013: =item * L&lt;Configure an Object at Runtime|Object::Configure&gt;
+</span><span class=""> 1014: 
+</span><span class=""> 1015: =item * L&lt;Test Dashboard|https://nigelhorne.github.io/Genealogy-Wills/coverage/&gt;
+</span><span class=""> 1016: 
+</span><span class=""> 1017: =item * L&lt;Return::Set&gt; -- enforces return-type contracts on C&lt;search()&gt;.
+</span><span class=""> 1018: 
+</span><span class=""> 1019: =back
+</span><span class=""> 1020: 
+</span><span class=""> 1021: =head1 SUPPORT
+</span><span class=""> 1022: 
+</span><span class=""> 1023: This module is provided as-is without any warranty.
+</span><span class=""> 1024: 
+</span><span class=""> 1025: You can find documentation for this module with the perldoc command:
+</span><span class=""> 1026: 
+</span><span class=""> 1027:     perldoc Genealogy::Wills
+</span><span class=""> 1028: 
+</span><span class=""> 1029: Other resources:
+</span><span class=""> 1030: 
+</span><span class=""> 1031: =over 4
+</span><span class=""> 1032: 
+</span><span class=""> 1033: =item * MetaCPAN
+</span><span class=""> 1034: 
+</span><span class=""> 1035: L&lt;https://metacpan.org/release/Genealogy-Wills&gt;
+</span><span class=""> 1036: 
+</span><span class=""> 1037: =item * RT: CPAN&#39;s request tracker
+</span><span class=""> 1038: 
+</span><span class=""> 1039: L&lt;https://rt.cpan.org/NoAuth/Bugs.html?Dist=Genealogy-Wills&gt;
+</span><span class=""> 1040: 
+</span><span class=""> 1041: =item * CPAN Testers&#39; Matrix
+</span><span class=""> 1042: 
+</span><span class=""> 1043: L&lt;http://matrix.cpantesters.org/?dist=Genealogy-Wills&gt;
+</span><span class=""> 1044: 
+</span><span class=""> 1045: =item * CPAN Testers Dependencies
+</span><span class=""> 1046: 
+</span><span class=""> 1047: L&lt;http://deps.cpantesters.org/?module=Genealogy::Wills&gt;
+</span><span class=""> 1048: 
+</span><span class=""> 1049: =back
+</span><span class=""> 1050: 
+</span><span class=""> 1051: =encoding utf-8
+</span><span class=""> 1052: 
+</span><span class=""> 1053: =head1 FORMAL SPECIFICATION
+</span><span class=""> 1054: 
+</span><span class=""> 1055: System-level Z-notation for C&lt;Genealogy::Wills&gt;. The C&lt;search()&gt;
+</span><span class=""> 1056: function&#39;s specification also appears in detail under its own section.
+</span><span class=""> 1057: 
+</span><span class=""> 1058:     -- Scalar type definitions
+</span><span class=""> 1059:     NAME     == seq&acirc;&#130;&#129; CHAR      -- non-empty character sequence
+</span><span class=""> 1060:     PATHNAME == seq&acirc;&#130;&#129; CHAR      -- non-empty filesystem path
+</span><span class=""> 1061:     YEAR     == 1 .. MaxYear   -- positive integer up to the current year
+</span><span class=""> 1062: 
+</span><span class=""> 1063:     -- The database object created by new()
+</span><span class=""> 1064:     WillsDatabase
+</span><span class=""> 1065:       directory      : PATHNAME
+</span><span class=""> 1066:       cache_duration : seq CHAR
+</span><span class=""> 1067:       records        : &acirc;&#132;&#153; WillRecord
+</span><span class=""> 1068: 
+</span><span class=""> 1069:     -- Successful construction invariant
+</span><span class=""> 1070:     &acirc;&#148;&#140; InitWillsDatabase &acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#144;
+</span><span class=""> 1071:     &acirc;&#148;&#130; WillsDatabase                                       &acirc;&#148;&#130;
+</span><span class=""> 1072:     &acirc;&#148;&#130; &acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;  &acirc;&#148;&#130;
+</span><span class=""> 1073:     &acirc;&#148;&#130; &acirc;&#136;&#131; d : PATHNAME &acirc;&#128;&cent; directory = d &acirc;&#136;&sect; is_readable(d)    &acirc;&#148;&#130;
+</span><span class=""> 1074:     &acirc;&#148;&#130; cache_duration = &quot;1 day&quot;                            &acirc;&#148;&#130;
+</span><span class=""> 1075:     &acirc;&#148;&#130; records = load_sqlite(directory ++ &quot;/wills.sql&quot;)    &acirc;&#148;&#130;
+</span><span class=""> 1076:     &acirc;&#148;&#148;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#152;
+</span><span class=""> 1077: 
+</span><span class=""> 1078: =head2 search
+</span><span class=""> 1079: 
+</span><span class=""> 1080: The following Z-notation gives the precise mathematical meaning of C&lt;search()&gt;.
+</span><span class=""> 1081: Optional fields that the caller did not supply are modelled as undefined.
+</span><span class=""> 1082: 
+</span><span class=""> 1083:     -- Type aliases
+</span><span class=""> 1084:     NAME == seq&acirc;&#130;&#129; CHAR       -- a non-empty sequence of characters
+</span><span class=""> 1085:     YEAR == 1 .. MaxYear    -- positive integer bounded by current year
+</span><span class=""> 1086: 
+</span><span class=""> 1087:     -- One record stored in the database
+</span><span class=""> 1088:     WillRecord
+</span><span class=""> 1089:       first  : NAME
+</span><span class=""> 1090:       last   : NAME
+</span><span class=""> 1091:       middle : NAME | undefined
+</span><span class=""> 1092:       town   : NAME | undefined
+</span><span class=""> 1093:       year   : YEAR | undefined
+</span><span class=""> 1094:       url    : NAME           -- stored without &quot;https://&quot;; prefixed by search()
+</span><span class=""> 1095: 
+</span><span class=""> 1096:     -- Parameters passed to search()
+</span><span class=""> 1097:     SearchParams
+</span><span class=""> 1098:       last   : NAME
+</span><span class=""> 1099:       first  : NAME | undefined
+</span><span class=""> 1100:       middle : NAME | undefined
+</span><span class=""> 1101:       town   : NAME | undefined
+</span><span class=""> 1102:       year   : YEAR | undefined
+</span><span class=""> 1103: 
+</span><span class=""> 1104:     -- Invariant: last name must be non-empty
+</span><span class=""> 1105:     &acirc;&#148;&#140; SearchParams &acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#144;
+</span><span class=""> 1106:     &acirc;&#148;&#130; last : NAME                    &acirc;&#148;&#130;
+</span><span class=""> 1107:     &acirc;&#148;&#130; &acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;  &acirc;&#148;&#130;
+</span><span class=""> 1108:     &acirc;&#148;&#130; last &acirc;&#137;&nbsp; &acirc;&#159;&uml;&acirc;&#159;&copy;                      &acirc;&#148;&#130;
+</span><span class=""> 1109:     &acirc;&#148;&#148;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#128;&acirc;&#148;&#152;
+</span><span class=""> 1110: 
+</span><span class=""> 1111:     -- Predicate: does record r satisfy all supplied parameters?
+</span><span class=""> 1112:     matches : WillRecord &Atilde;&#151; SearchParams &acirc;&#134;&#146; BOOL
+</span><span class=""> 1113:     matches(r, p) ==
+</span><span class=""> 1114:         r.last = p.last
+</span><span class=""> 1115:         &acirc;&#136;&sect;  (p.first  = undefined  &acirc;&#136;&uml;  r.first  = p.first)
+</span><span class=""> 1116:         &acirc;&#136;&sect;  (p.middle = undefined  &acirc;&#136;&uml;  r.middle = p.middle)
+</span><span class=""> 1117:         &acirc;&#136;&sect;  (p.town   = undefined  &acirc;&#136;&uml;  r.town   = p.town)
+</span><span class=""> 1118:         &acirc;&#136;&sect;  (p.year   = undefined  &acirc;&#136;&uml;  r.year   = p.year)
+</span><span class=""> 1119: 
+</span><span class=""> 1120:     -- Function signature
+</span><span class=""> 1121:     search : WillsDatabase &Atilde;&#151; SearchParams &acirc;&#134;&#146; &acirc;&#132;&#153; WillRecord
+</span><span class=""> 1122: 
+</span><span class=""> 1123:     -- When last is non-empty, return all records that match
+</span><span class=""> 1124:     &acirc;&#136;&#128; db : WillsDatabase; p : SearchParams &acirc;&#128;&cent;
+</span><span class=""> 1125:         p.last &acirc;&#137;&nbsp; &acirc;&#159;&uml;&acirc;&#159;&copy;  &acirc;&#159;&sup1;
+</span><span class=""> 1126:             search(db, p) = { r : WillRecord | r &acirc;&#136;&#136; db.records &acirc;&#136;&sect; matches(r, p) }
+</span><span class=""> 1127: 
+</span><span class=""> 1128:     -- When last is empty, return nothing
+</span><span class=""> 1129:     &acirc;&#136;&#128; db : WillsDatabase; p : SearchParams &acirc;&#128;&cent;
+</span><span class=""> 1130:         p.last = &acirc;&#159;&uml;&acirc;&#159;&copy;  &acirc;&#159;&sup1;
+</span><span class=""> 1131:             search(db, p) = &acirc;&#136;&#133;
+</span><span class=""> 1132: 
+</span><span class=""> 1133: =head1 LICENSE AND COPYRIGHT
+</span><span class=""> 1134: 
+</span><span class=""> 1135: Copyright 2023-2026 Nigel Horne.
+</span><span class=""> 1136: 
+</span><span class=""> 1137: Usage is subject to the GPL2 licence terms.
+</span><span class=""> 1138: If you use it, please let me know.
+</span><span class=""> 1139: 
+</span><span class=""> 1140: =cut
+</span><span class=""> 1141: 
+</span><span class=""> 1142: 1;
+</span></pre>
+
+<script>
+function toggleTheme() {
+    const html = document.documentElement;
+    const current = html.getAttribute('data-theme');
+    const next = current === 'dark' ? 'light' : 'dark';
+    html.setAttribute('data-theme', next);
+    localStorage.setItem('theme', next);
+}
+
+(function() {
+    const saved = localStorage.getItem('theme');
+    if(saved) {
+        document.documentElement.setAttribute('data-theme', saved);
+    }
+})();
+
+document.addEventListener("mousemove", function(e) {
+	document.querySelectorAll(".lcsaj-tip-text, .cpd-tip-text").forEach(function(tip) {
+		tip.style.left = (e.clientX + 12) + "px";
+		tip.style.top  = (e.clientY + 12) + "px";
+	});
+});
+</script>
+</body>
+</html>
+	
